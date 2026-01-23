@@ -1,0 +1,15 @@
+services:
+  frontend:
+    container_name: frontend
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+        VITE_API_KEY: ${VITE_API_KEY}
+    ports:
+      - "${PORT:-5173}:80"
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+      VITE_API_KEY: ${VITE_API_KEY}
+    restart: always
