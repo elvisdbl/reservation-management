@@ -27,8 +27,26 @@ const http = axios.create({
 http.interceptors.request.use(updateHeaders);
 
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Log para debugging (solo en desarrollo)
+    if (import.meta.env.DEV) {
+      console.log('API Response:', {
+        url: response.config.url,
+        status: response.status,
+        data: response.data,
+      });
+    }
+    return response;
+  },
   (error) => {
+    // Log de errores para debugging
+    console.error('API Error:', {
+      url: error?.config?.url,
+      status: error?.response?.status,
+      message: error?.message,
+      data: error?.response?.data,
+    });
+
     if (error?.response?.data) {
       return Promise.reject(error.response?.data);
     }

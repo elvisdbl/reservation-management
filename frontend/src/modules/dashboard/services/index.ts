@@ -15,7 +15,25 @@ export class DashboardService {
     if (search) params.append('search', search);
     if (type && type !== 'all') params.append('type', type);
 
-    const response = await http.get(`/spaces?${params.toString()}`);
-    return extractResponseData<SpaceList>(response);
+    try {
+      const response = await http.get(`/spaces?${params.toString()}`);
+      
+      // Debug logging (solo en desarrollo)
+      if (import.meta.env.DEV) {
+        console.log('DashboardService.getSpaces - Raw response:', response);
+        console.log('DashboardService.getSpaces - Response data:', response.data);
+      }
+      
+      const extracted = extractResponseData<SpaceList>(response);
+      
+      if (import.meta.env.DEV) {
+        console.log('DashboardService.getSpaces - Extracted data:', extracted);
+      }
+      
+      return extracted;
+    } catch (error) {
+      console.error('DashboardService.getSpaces - Error:', error);
+      throw error;
+    }
   }
 }
