@@ -58,6 +58,15 @@ export class IotService {
   }
 
   async handleDesired(spaceId: number, placeId: number, payload: any) {
+    const space = await this.spacesRepository.findOne({
+      where: { id: spaceId, isDeleted: false },
+    });
+
+    if (!space) {
+      this.logger.warn(`Space ${spaceId} not found, skipping desired state update`);
+      return;
+    }
+
     let deviceDesired = await this.deviceDesiredRepository.findOne({
       where: { spaceId },
     });
@@ -78,6 +87,15 @@ export class IotService {
   }
 
   async handleReported(spaceId: number, placeId: number, payload: any) {
+    const space = await this.spacesRepository.findOne({
+      where: { id: spaceId, isDeleted: false },
+    });
+
+    if (!space) {
+      this.logger.warn(`Space ${spaceId} not found, skipping reported state update`);
+      return;
+    }
+
     let deviceReported = await this.deviceReportedRepository.findOne({
       where: { spaceId },
     });
