@@ -3,12 +3,13 @@ import axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from 'axios';
+import i18n from '../../i18n/config';
 
 const updateHeaders = (
   request: AxiosRequestConfig,
 ): InternalAxiosRequestConfig<any> => {
   const api_key = import.meta.env.VITE_API_KEY;
-  const language = localStorage.getItem('language');
+  const language = i18n.language || localStorage.getItem('i18nextLng');
 
   request.headers = {
     ...request.headers,
