@@ -29,14 +29,18 @@ export class SpacesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all spaces with pagination' })
+  @ApiOperation({ summary: 'Get all spaces with pagination and filters' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'type', required: false, type: String, description: 'Filter by type: all, meeting, office, shared' })
   findAll(
     @Query('page', new ParseIntPipe({ optional: true })) page?: number,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+    @Query('search') search?: string,
+    @Query('type') type?: string,
   ) {
-    return this.spacesService.findAll(page || 1, limit || 10);
+    return this.spacesService.findAll(page || 1, limit || 10, search, type);
   }
 
   @Get(':id')

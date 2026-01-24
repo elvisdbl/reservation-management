@@ -30,19 +30,59 @@ export class SpacesService {
     return this.spacesRepository.save(space);
   }
 
-  async findAll(page: number = 1, limit: number = 10): Promise<{
+  async findAll(
+    page: number = 1,
+    limit: number = 10,
+    search?: string,
+    type?: string,
+  ): Promise<{
     data: Space[];
     total: number;
     page: number;
     limit: number;
     totalPages: number;
   }> {
-    const [data, total] = await this.spacesRepository.findAndCount({
-      where: { isDeleted: false },
-      relations: ['place'],
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    const queryBuilder = this.spacesRepository
+      .createQueryBuilder('space')
+      .leftJoinAndSelect('space.place', 'place')
+      .where('space.isDeleted = :isDeleted', { isDeleted: false });
+
+    if (search && search.trim()) {
+      const searchTerm = `%${search.trim().toLowerCase()}%`;
+      queryBuilder.andWhere(
+        '(LOWER(space.name) LIKE :search OR LOWER(place.name) LIKE :search OR LOWER(space.description) LIKE :search OR LOWER(space.reference) LIKE :search)',
+        { search: searchTerm },
+      );
+    }
+
+    if (type && type !== 'all') {
+      const typeLower = type.toLowerCase();
+      if (typeLower === 'meeting' || typeLower === 'sala') {
+        queryBuilder.andWhere(
+          '(LOWER(space.name) LIKE :meeting1 OR LOWER(space.name) LIKE :meeting2)',
+          { meeting1: '%sala%', meeting2: '%meeting%' },
+        );
+      } else if (typeLower === 'office' || typeLower === 'oficina') {
+        queryBuilder.andWhere(
+          '(LOWER(space.name) LIKE :office1 OR LOWER(space.name) LIKE :office2)',
+          { office1: '%oficina%', office2: '%office%' },
+        );
+      } else if (typeLower === 'shared' || typeLower === 'compartida') {
+        queryBuilder.andWhere(
+          '(LOWER(space.name) NOT LIKE :notMeeting1 AND LOWER(space.name) NOT LIKE :notMeeting2 AND LOWER(space.name) NOT LIKE :notOffice1 AND LOWER(space.name) NOT LIKE :notOffice2)',
+          {
+            notMeeting1: '%sala%',
+            notMeeting2: '%meeting%',
+            notOffice1: '%oficina%',
+            notOffice2: '%office%',
+          },
+        );
+      }
+    }
+
+    queryBuilder.skip((page - 1) * limit).take(limit);
+
+    const [data, total] = await queryBuilder.getManyAndCount();
 
     return {
       data,
