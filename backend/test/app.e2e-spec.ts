@@ -19,7 +19,12 @@ describe('AppController (e2e)', () => {
   it('/ (GET)', () => {
     return request(app.getHttpServer())
       .get('/')
+      .set('x-api-key', 'test-api-key')
       .expect(200)
-      .expect('Hello World!');
+      .expect((res) => {
+        expect(res.body).toHaveProperty('data');
+        expect(res.body.data).toHaveProperty('message');
+        expect(res.body.data).toHaveProperty('version');
+      });
   });
 });
