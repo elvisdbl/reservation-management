@@ -1,27 +1,30 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from 'axios';
 import i18n from '../../i18n/config';
+import { logger } from '../utils/logger';
+import type { ApiError } from '../utils/apiResponse';
 
-const updateHeaders = (
-  request: AxiosRequestConfig,
-): InternalAxiosRequestConfig<any> => {
-  const api_key = import.meta.env.VITE_API_KEY;
+function buildHeaders(): Record<string, string> {
+  const apiKey = import.meta.env.VITE_API_KEY as string | undefined;
   const language = i18n.language || localStorage.getItem('i18nextLng');
-
-  request.headers = {
-    ...request.headers,
+  return {
     ...(language && { 'Accept-Language': language }),
-    ...(api_key && { 'x-api-key': api_key }),
+    ...(apiKey && { 'x-api-key': apiKey }),
   };
+}
 
-  return request as InternalAxiosRequestConfig<any>;
-};
+function updateHeaders(
+  config: AxiosRequestConfig,
+): InternalAxiosRequestConfig {
+  const existing = (config.headers || {}) as Record<string, string>;
+  const headers = { ...existing, ...buildHeaders() };
+  return { ...config, headers } as InternalAxiosRequestConfig;
+}
 
 const http = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000',
+  baseURL: (import.meta.env.VITE_API_URL as string) || 'http://localhost:3000',
   timeout: 10000,
 });
 
@@ -29,29 +32,29 @@ http.interceptors.request.use(updateHeaders);
 
 http.interceptors.response.use(
   (response) => {
-    // Log para debugging (solo en desarrollo)
-    if (import.meta.env.DEV) {
-      console.log('API Response:', {
-        url: response.config.url,
-        status: response.status,
-        data: response.data,
-      });
-    }
+    logger.log('API Response:', {
+      url: response.config.url,
+      status: response.status,
+    });
     return response;
   },
   (error) => {
-    // Log de errores para debugging
-    console.error('API Error:', {
-      url: error?.config?.url,
-      status: error?.response?.status,
-      message: error?.message,
-      data: error?.response?.data,
-    });
+    const url = error?.config?.url;
+    const status = error?.response?.status;
+    const body = error?.response?.data;
 
-    if (error?.response?.data) {
-      return Promise.reject(error.response?.data);
-    }
-    return Promise.reject(error);
+    logger.error('API Error:', { url, status, message: error?.message, data: body });
+
+    const normalized: ApiError = {
+      message:
+        (typeof body?.message === 'string' && body.message) ||
+        error?.message ||
+        'Request failed',
+      statusCode: status ?? 0,
+      path: body?.path,
+      timestamp: body?.timestamp,
+    };
+    return Promise.reject(normalized);
   },
 );
 

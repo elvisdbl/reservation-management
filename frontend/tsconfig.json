@@ -1,6 +1,7 @@
 {
-  "include": ["**/*.ts", "**/*.tsx", "eslint.config.js", "prettier.config.js", "vite.config.js"],
-  
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "exclude": ["node_modules", "dist", "test", "**/*.test.*", "**/*.spec.*", "vitest.config.ts"],
+
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",

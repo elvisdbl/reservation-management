@@ -1,20 +1,41 @@
+import { logger } from './logger';
+
+export interface ApiError {
+  message: string;
+  statusCode: number;
+  path?: string;
+  timestamp?: string;
+}
+
+/** Builds ?key=val&... from record; skips undefined, empty string, and "all". */
+export function buildQueryParams(
+  params: Record<string, string | number | undefined>,
+): string {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '' && v !== 'all')
+      search.set(k, String(v));
+  }
+  const q = search.toString();
+  return q ? `?${q}` : '';
+}
+
 /**
- * Utility function to extract data from API responses
- * Handles both wrapped and unwrapped response formats
+ * Extracts payload from API responses.
+ * Handles wrapped format: { data: { data, total, page, ... } } and plain { data }.
  */
-export const extractResponseData = <T>(response: { data?: T | { data: T } }): T => {
-  // Si response.data es undefined o null, retornar null/undefined según el tipo
-  if (!response || !response.data) {
-    console.warn('extractResponseData: response or response.data is missing', response);
-    return null as T;
+export function extractResponseData<T>(
+  response: { data?: T | { data: T } } | null | undefined,
+): T | null {
+  if (!response?.data) {
+    logger.warn('extractResponseData: response or response.data missing', response);
+    return null;
   }
 
-  // Si response.data tiene una propiedad 'data', es el formato doble-wrap
-  // { data: { data: [...], total, page, ... } }
-  if (typeof response.data === 'object' && response.data !== null && 'data' in response.data) {
-    return (response.data as { data: T }).data;
+  const raw = response.data;
+  if (typeof raw === 'object' && raw !== null && 'data' in raw) {
+    return (raw as { data: T }).data;
   }
 
-  // Si response.data es directamente el objeto esperado
-  return response.data as T;
-};
+  return raw as T;
+}

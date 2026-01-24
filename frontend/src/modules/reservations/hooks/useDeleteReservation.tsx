@@ -1,20 +1,21 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ReservationsService } from '../services';
+import { reservationsService } from '../services';
 import { toast } from 'sonner';
+import type { ApiError } from '../../../shared/utils/apiResponse';
 
-export const useDeleteReservation = () => {
+export function useDeleteReservation() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: number) => new ReservationsService().deleteReservation(id),
+    mutationFn: (id: number) => reservationsService.deleteReservation(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reservations'] });
       toast.success(t('reservations.deletedSuccess'));
     },
-    onError: (error: any) => {
-      toast.error(error?.message || t('reservations.deleteError'));
+    onError: (e: ApiError) => {
+      toast.error(e?.message ?? t('reservations.deleteError'));
     },
   });
-};
+}

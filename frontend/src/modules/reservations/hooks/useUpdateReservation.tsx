@@ -1,33 +1,22 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ReservationsService } from '../services';
+import { reservationsService, type UpdateReservationInput } from '../services';
 import { toast } from 'sonner';
+import type { ApiError } from '../../../shared/utils/apiResponse';
 
-export const useUpdateReservation = () => {
+export function useUpdateReservation() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      id,
-      data,
-    }: {
-      id: number;
-      data: {
-        spaceId?: number;
-        clientEmail?: string;
-        reservationDate?: string;
-        startTime?: string;
-        endTime?: string;
-        placeId?: number;
-      };
-    }) => new ReservationsService().updateReservation(id, data),
+    mutationFn: ({ id, data }: { id: number; data: UpdateReservationInput }) =>
+      reservationsService.updateReservation(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reservations'] });
       toast.success(t('reservations.updatedSuccess'));
     },
-    onError: (error: any) => {
-      toast.error(error?.message || t('reservations.updateError'));
+    onError: (e: ApiError) => {
+      toast.error(e?.message ?? t('reservations.updateError'));
     },
   });
-};
+}

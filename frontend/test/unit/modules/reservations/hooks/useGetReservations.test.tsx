@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useGetReservations } from '@/modules/reservations/hooks/useGetReservations';
-import { ReservationsService } from '@/modules/reservations/services';
+import { reservationsService } from '@/modules/reservations/services';
 
 vi.mock('@/modules/reservations/services', () => ({
-  ReservationsService: vi.fn(),
+  reservationsService: { getReservations: vi.fn() },
 }));
 
 describe('useGetReservations', () => {
@@ -13,11 +13,7 @@ describe('useGetReservations', () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: false,
-        },
-      },
+      defaultOptions: { queries: { retry: false } },
     });
     vi.clearAllMocks();
   });
@@ -27,9 +23,7 @@ describe('useGetReservations', () => {
   );
 
   it('should fetch reservations successfully', async () => {
-    const mockReservations = [
-      { id: 1, clientEmail: 'test@example.com' },
-    ];
+    const mockReservations = [{ id: 1, clientEmail: 'test@example.com' }];
     const mockData = {
       data: mockReservations,
       total: 1,
@@ -37,11 +31,9 @@ describe('useGetReservations', () => {
       limit: 10,
       totalPages: 1,
     };
-
-    const mockGetReservations = vi.fn().mockResolvedValue(mockData);
-    vi.mocked(ReservationsService).mockImplementation(() => ({
-      getReservations: mockGetReservations,
-    } as any));
+    vi.mocked(reservationsService.getReservations).mockResolvedValue(
+      mockData as import('@/shared/utils/interfaces/Reservations').ReservationList,
+    );
 
     const { result } = renderHook(() => useGetReservations(1, 10), { wrapper });
 
@@ -64,17 +56,21 @@ describe('useGetReservations', () => {
       limit: 10,
       totalPages: 0,
     };
-
     const mockGetReservations = vi.fn().mockResolvedValue(mockData);
-    vi.mocked(ReservationsService).mockImplementation(() => ({
-      getReservations: mockGetReservations,
-    } as any));
+    vi.mocked(reservationsService.getReservations).mockImplementation(
+      mockGetReservations,
+    );
 
     renderHook(() => useGetReservations(1, 10, 'test', 'active'), { wrapper });
 
     await waitFor(
       () => {
-        expect(mockGetReservations).toHaveBeenCalledWith(1, 10, 'test', 'active');
+        expect(mockGetReservations).toHaveBeenCalledWith(
+          1,
+          10,
+          'test',
+          'active',
+        );
       },
       { timeout: 2000 },
     );

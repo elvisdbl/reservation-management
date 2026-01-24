@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useGetSpaces } from '@/modules/dashboard/hooks/useGetSpaces';
-import { DashboardService } from '@/modules/dashboard/services';
+import { dashboardService } from '@/modules/dashboard/services';
 
 vi.mock('@/modules/dashboard/services', () => ({
-  DashboardService: vi.fn(),
+  dashboardService: { getSpaces: vi.fn() },
 }));
 
 describe('useGetSpaces', () => {
@@ -13,11 +13,7 @@ describe('useGetSpaces', () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: false,
-        },
-      },
+      defaultOptions: { queries: { retry: false } },
     });
     vi.clearAllMocks();
   });
@@ -38,10 +34,9 @@ describe('useGetSpaces', () => {
       limit: 10,
       totalPages: 1,
     };
-
-    vi.mocked(DashboardService).mockImplementation(() => ({
-      getSpaces: vi.fn().mockResolvedValue(mockData),
-    } as any));
+    vi.mocked(dashboardService.getSpaces).mockResolvedValue(
+      mockData as import('@/shared/utils/interfaces/Spaces').SpaceList,
+    );
 
     const { result } = renderHook(() => useGetSpaces(1, 10), { wrapper });
 
@@ -57,9 +52,9 @@ describe('useGetSpaces', () => {
   });
 
   it('should handle loading state', () => {
-    vi.mocked(DashboardService).mockImplementation(() => ({
-      getSpaces: vi.fn().mockImplementation(() => new Promise(() => {})),
-    } as any));
+    vi.mocked(dashboardService.getSpaces).mockImplementation(
+      () => new Promise(() => {}),
+    );
 
     const { result } = renderHook(() => useGetSpaces(1, 10), { wrapper });
 
@@ -68,9 +63,9 @@ describe('useGetSpaces', () => {
   });
 
   it('should handle error state', async () => {
-    vi.mocked(DashboardService).mockImplementation(() => ({
-      getSpaces: vi.fn().mockRejectedValue(new Error('Network error')),
-    } as any));
+    vi.mocked(dashboardService.getSpaces).mockRejectedValue(
+      new Error('Network error'),
+    );
 
     const { result } = renderHook(() => useGetSpaces(1, 10), { wrapper });
 
@@ -91,10 +86,7 @@ describe('useGetSpaces', () => {
       limit: 10,
       totalPages: 0,
     });
-
-    vi.mocked(DashboardService).mockImplementation(() => ({
-      getSpaces: mockGetSpaces,
-    } as any));
+    vi.mocked(dashboardService.getSpaces).mockImplementation(mockGetSpaces);
 
     renderHook(() => useGetSpaces(1, 10, 'test', 'meeting'), { wrapper });
 

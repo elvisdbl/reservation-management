@@ -41,7 +41,6 @@ const EditReservationModal = ({
   const reservationDate = getLocalDateString(reservation.reservationDate);
   const startTime = getLocalTimeString(reservation.startTime);
   const endTime = getLocalTimeString(reservation.endTime);
-  const today = getLocalDateString(new Date());
   const originalDate = reservationDate; // Store original date for comparison
 
   // Create validation schema with access to original date
@@ -270,8 +269,7 @@ const EditReservationModal = ({
                         setFieldTouched('reservationDate', true);
                       }
                     }}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                      // Mark as touched when user changes the value
+                    onChange={() => {
                       setFieldTouched('reservationDate', true);
                     }}
                   />

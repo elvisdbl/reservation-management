@@ -1,30 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ReservationsService } from '../services';
+import { reservationsService, type CreateReservationInput } from '../services';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
+import type { ApiError } from '../../../shared/utils/apiResponse';
 
-export const useCreateReservation = () => {
+export function useCreateReservation() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   return useMutation({
-    mutationFn: (data: {
-      spaceId: number;
-      clientEmail: string;
-      reservationDate: string;
-      startTime: string;
-      endTime: string;
-      placeId?: number;
-    }) => new ReservationsService().createReservation(data),
+    mutationFn: (data: CreateReservationInput) =>
+      reservationsService.createReservation(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reservations'] });
       toast.success(t('reservations.createdSuccess'));
       navigate('/reservations');
     },
-    onError: (error: any) => {
-      toast.error(error?.message || t('reservations.createError'));
+    onError: (e: ApiError) => {
+      toast.error(e?.message ?? t('reservations.createError'));
     },
   });
-};
+}

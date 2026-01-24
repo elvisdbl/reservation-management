@@ -43,6 +43,20 @@ export class ReservationsController {
     return this.reservationsService.findAll(page || 1, limit || 10, search, status);
   }
 
+  @Get('space/:spaceId/active')
+  @ApiOperation({ summary: 'Get active reservations for a space' })
+  getActiveReservationsForSpace(@Param('spaceId', ParseIntPipe) spaceId: number) {
+    return this.reservationsService.getActiveReservationsForSpace(spaceId);
+  }
+
+  @Get('spaces/availability')
+  @ApiOperation({ summary: 'Check availability for multiple spaces' })
+  @ApiQuery({ name: 'spaceIds', required: true, type: String, description: 'Comma-separated space IDs' })
+  checkSpacesAvailability(@Query('spaceIds') spaceIds: string) {
+    const ids = spaceIds.split(',').map((id) => parseInt(id.trim(), 10)).filter((id) => !isNaN(id));
+    return this.reservationsService.getActiveReservationsForSpaces(ids);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a reservation by ID' })
   findOne(@Param('id') id: string) {
@@ -62,19 +76,5 @@ export class ReservationsController {
   @ApiOperation({ summary: 'Delete a reservation' })
   remove(@Param('id') id: string) {
     return this.reservationsService.remove(+id);
-  }
-
-  @Get('space/:spaceId/active')
-  @ApiOperation({ summary: 'Get active reservations for a space' })
-  getActiveReservationsForSpace(@Param('spaceId', ParseIntPipe) spaceId: number) {
-    return this.reservationsService.getActiveReservationsForSpace(spaceId);
-  }
-
-  @Get('spaces/availability')
-  @ApiOperation({ summary: 'Check availability for multiple spaces' })
-  @ApiQuery({ name: 'spaceIds', required: true, type: String, description: 'Comma-separated space IDs' })
-  checkSpacesAvailability(@Query('spaceIds') spaceIds: string) {
-    const ids = spaceIds.split(',').map((id) => parseInt(id.trim(), 10)).filter((id) => !isNaN(id));
-    return this.reservationsService.getActiveReservationsForSpaces(ids);
   }
 }
