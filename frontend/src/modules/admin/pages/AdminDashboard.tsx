@@ -13,8 +13,6 @@ import { format } from 'date-fns';
 import {
   Activity,
   Thermometer,
-  Droplets,
-  Wind,
   Users,
   Zap,
   AlertTriangle,

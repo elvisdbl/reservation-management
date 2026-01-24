@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { Home, Calendar, Settings, Building2, Menu, X, Grid3x3 } from 'lucide-react';
+import { Calendar, Building2, Menu, X, Grid3x3 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from '../ui/LanguageSwitcher';

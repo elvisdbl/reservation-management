@@ -48,7 +48,13 @@
     "meetingRoom": "Sala de Reunión",
     "privateOffice": "Oficina Privada",
     "sharedArea": "Área Compartida",
-    "people": "personas"
+    "people": "personas",
+    "filterByType": "Filtrar por tipo",
+    "allTypes": "Todos los tipos",
+    "filterByAvailability": "Filtrar por disponibilidad",
+    "allAvailability": "Todos",
+    "showing": "Mostrando",
+    "spaces": "espacios"
   },
   "reservations": {
     "title": "Mis Reservas",

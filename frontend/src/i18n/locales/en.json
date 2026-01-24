@@ -48,7 +48,13 @@
     "meetingRoom": "Meeting Room",
     "privateOffice": "Private Office",
     "sharedArea": "Shared Area",
-    "people": "people"
+    "people": "people",
+    "filterByType": "Filter by type",
+    "allTypes": "All types",
+    "filterByAvailability": "Filter by availability",
+    "allAvailability": "All",
+    "showing": "Showing",
+    "spaces": "spaces"
   },
   "reservations": {
     "title": "My Reservations",

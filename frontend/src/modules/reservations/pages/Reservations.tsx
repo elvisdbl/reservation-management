@@ -32,7 +32,7 @@ const Reservations = () => {
   const [editingReservation, setEditingReservation] =
     useState<Reservation | null>(null);
   const { reservations, isLoading, isError, error, pagination } =
-    useGetReservations(page, 10, searchTerm || undefined, statusFilter);
+    useGetReservations(page, 10, searchTerm.trim() || undefined, statusFilter !== 'all' ? statusFilter : undefined);
   const deleteMutation = useDeleteReservation();
 
   const handleSearchChange = (value: string) => {
@@ -366,53 +366,73 @@ const Reservations = () => {
           )}
 
           {/* Professional Pagination */}
-          {pagination && pagination.totalPages > 1 && (
-            <div className="flex flex-col items-center gap-3 mt-6 sm:mt-8">
-              <div className="join bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
-                <button
-                  className="join-item btn h-9 sm:h-10 px-3 sm:px-4 border-none bg-white text-gray-700 hover:bg-gray-50 disabled:bg-gray-100 disabled:text-gray-400 font-medium text-sm sm:text-base"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  « {t('common.previous')}
-                </button>
-                {Array.from({ length: pagination.totalPages }, (_, i) => i + 1)
-                  .filter(
-                    (p) =>
-                      p === 1 ||
-                      p === pagination.totalPages ||
-                      (p >= page - 1 && p <= page + 1),
-                  )
-                  .map((p, idx, arr) => (
-                    <div key={p} className="join">
-                      {idx > 0 && arr[idx - 1] !== p - 1 && (
-                        <button className="join-item btn h-9 sm:h-10 px-2 sm:px-4 btn-disabled border-none font-medium text-sm sm:text-base">...</button>
-                      )}
+          {pagination && pagination.total > 10 && (() => {
+            const pagesToShow = Array.from({ length: pagination.totalPages }, (_, i) => i + 1)
+              .filter(
+                (p) =>
+                  p === 1 ||
+                  p === pagination.totalPages ||
+                  (p >= page - 1 && p <= page + 1),
+              );
+            
+            const paginationItems: (number | 'ellipsis')[] = [];
+            pagesToShow.forEach((p, idx) => {
+              if (idx > 0 && pagesToShow[idx - 1] !== p - 1) {
+                paginationItems.push('ellipsis');
+              }
+              paginationItems.push(p);
+            });
+
+            return (
+              <div className="flex flex-col items-center gap-3 mt-6 sm:mt-8">
+                <div className="join bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
+                  <button
+                    className="join-item btn h-9 sm:h-10 px-3 sm:px-4 border-none bg-white text-gray-700 hover:bg-gray-50 disabled:bg-gray-100 disabled:text-gray-400 font-medium text-sm sm:text-base"
+                    disabled={page === 1}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    « {t('common.previous')}
+                  </button>
+                  {paginationItems.map((item, idx) => {
+                    if (item === 'ellipsis') {
+                      return (
+                        <button
+                          key={`ellipsis-${idx}`}
+                          className="join-item btn h-9 sm:h-10 px-2 sm:px-4 btn-disabled border-none font-medium text-sm sm:text-base"
+                          disabled
+                        >
+                          ...
+                        </button>
+                      );
+                    }
+                    return (
                       <button
+                        key={item}
                         className={`join-item btn h-9 sm:h-10 px-3 sm:px-4 border-none font-medium text-sm sm:text-base ${
-                          p === page
+                          item === page
                             ? 'bg-gradient-to-r from-purple-600 to-blue-600 text-white hover:from-purple-700 hover:to-blue-700'
                             : 'bg-white text-gray-700 hover:bg-gray-50'
                         }`}
-                        onClick={() => setPage(p)}
+                        onClick={() => setPage(item)}
                       >
-                        {p}
+                        {item}
                       </button>
-                    </div>
-                  ))}
-                <button
-                  className="join-item btn h-9 sm:h-10 px-3 sm:px-4 border-none bg-white text-gray-700 hover:bg-gray-50 disabled:bg-gray-100 disabled:text-gray-400 font-medium text-sm sm:text-base"
-                  disabled={page === pagination.totalPages}
-                  onClick={() => setPage(page + 1)}
-                >
-                  {t('common.next')} »
-                </button>
+                    );
+                  })}
+                  <button
+                    className="join-item btn h-9 sm:h-10 px-3 sm:px-4 border-none bg-white text-gray-700 hover:bg-gray-50 disabled:bg-gray-100 disabled:text-gray-400 font-medium text-sm sm:text-base"
+                    disabled={page === pagination.totalPages}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    {t('common.next')} »
+                  </button>
+                </div>
+                <p className="text-sm text-gray-600">
+                  {t('reservations.showing')} {reservations.length} {t('common.of')} {pagination.total} {t('reservations.reservations')}
+                </p>
               </div>
-              <p className="text-sm text-gray-600">
-                {t('reservations.showing')} {reservations.length} {t('common.of')} {pagination.totalPages * 10} {t('reservations.reservations')}
-              </p>
-            </div>
-          )}
+            );
+          })()}
         </>
       )}
 

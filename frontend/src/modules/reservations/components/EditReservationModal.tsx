@@ -101,7 +101,7 @@ const EditReservationModal = ({
               );
             }}
           >
-            {({ isSubmitting, values, errors, touched }) => (
+            {({ isSubmitting, errors, touched }) => (
               <Form className="space-y-5">
                 <div className="form-control w-full">
                   <label className="label pb-2">
