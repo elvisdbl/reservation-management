@@ -237,6 +237,40 @@ export class ReservationsService {
       }
     }
 
+    /**
+     * REGLA DE NEGOCIO: Revalidar límite semanal al actualizar fecha/horario.
+     * Si cambia startTime (o reservationDate), el cliente no puede superar
+     * MAX_RESERVATIONS_PER_WEEK en la nueva semana (excluyendo esta reserva).
+     */
+    const newStartTime = updateReservationDto.startTime
+      ? new Date(updateReservationDto.startTime)
+      : reservation.startTime;
+    const dateOrTimeChanged =
+      updateReservationDto.startTime != null ||
+      updateReservationDto.reservationDate != null;
+
+    if (dateOrTimeChanged) {
+      const weekStart = startOfWeek(newStartTime, { weekStartsOn: 1 });
+      const weekEnd = endOfWeek(newStartTime, { weekStartsOn: 1 });
+
+      const weeklyReservations = await this.reservationsRepository
+        .createQueryBuilder('r')
+        .where('r.clientEmail = :email', { email: reservation.clientEmail })
+        .andWhere('r.isDeleted = :isDeleted', { isDeleted: false })
+        .andWhere('r.startTime BETWEEN :weekStart AND :weekEnd', {
+          weekStart,
+          weekEnd,
+        })
+        .andWhere('r.id != :id', { id })
+        .getCount();
+
+      if (weeklyReservations >= this.MAX_RESERVATIONS_PER_WEEK) {
+        throw new BadRequestException(
+          `Maximum ${this.MAX_RESERVATIONS_PER_WEEK} reservations per week allowed`,
+        );
+      }
+    }
+
     Object.assign(reservation, {
       ...updateReservationDto,
       reservationDate: updateReservationDto.reservationDate

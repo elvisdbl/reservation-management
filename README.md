@@ -157,6 +157,29 @@ Todos los endpoints requieren el header `x-api-key`.
 - `GET /iot/spaces/:spaceId/alerts` - Alertas
 - `POST /iot/spaces/:spaceId/desired` - Actualizar estado deseado
 
+## Si el frontend no muestra datos
+
+1. **Poblar la base de datos** (si está vacía):
+   ```bash
+   cd backend && npm run seed
+   ```
+
+2. **Comprobar variables de entorno** en `frontend/.env`:
+   - `VITE_API_URL=http://localhost:3000` (o la URL donde corre el backend)
+   - `VITE_API_KEY` **debe coincidir** con `API_KEY` del `backend/.env`
+
+3. **Reiniciar el frontend** tras cambiar `.env`:
+   ```bash
+   # Ctrl+C para detener, luego:
+   npm run dev
+   ```
+
+4. **Probar la API a mano:**
+   ```bash
+   curl -H "x-api-key: TU_API_KEY" "http://localhost:3000/spaces?page=1&limit=5"
+   ```
+   Si devuelve `{"data":{"data":[],...}}` sin espacios, ejecuta `npm run seed` en backend.
+
 ## Testing
 
 **Backend:**
