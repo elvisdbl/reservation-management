@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { IotService } from './iot.service';
 import { MqttService } from './mqtt/mqtt.service';
 import { ApiKeyGuard } from '../../common/guards/api-key.guard';
+import { UpdateDesiredDto } from './dto/update-desired.dto';
 
 @ApiTags('iot')
 @Controller('iot')
@@ -35,10 +36,21 @@ export class IotController {
   @ApiOperation({ summary: 'Update desired state for a space' })
   async updateDesired(
     @Param('spaceId') spaceId: string,
-    @Body() payload: { samplingIntervalSec?: number; co2_alert_threshold?: number },
+    @Body() updateDto: UpdateDesiredDto,
   ) {
     const space = await this.iotService.getSpace(+spaceId);
+    const payload = {
+      samplingIntervalSec: updateDto.samplingIntervalSec,
+      co2_alert_threshold: updateDto.co2AlertThreshold,
+    };
     this.mqttService.publishDesired(+spaceId, space.placeId, payload);
-    return { message: 'Desired state published to MQTT' };
+    
+    // Retornar los datos actualizados después de publicar
+    const digitalTwin = await this.iotService.getDigitalTwin(+spaceId);
+    return digitalTwin.desired || {
+      spaceId: +spaceId,
+      samplingIntervalSec: updateDto.samplingIntervalSec,
+      co2AlertThreshold: updateDto.co2AlertThreshold,
+    };
   }
 }

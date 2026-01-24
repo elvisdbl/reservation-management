@@ -20,12 +20,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { AppModule } from '../src/app.module';
+import { AppModule } from '../../src/app.module';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Reservation } from '../src/entities/reservation.entity';
-import { Space } from '../src/entities/space.entity';
-import { Place } from '../src/entities/place.entity';
+import { Reservation } from '../../src/entities/reservation.entity';
+import { Space } from '../../src/entities/space.entity';
+import { Place } from '../../src/entities/place.entity';
 
 describe('Reservations API (e2e)', () => {
   let app: INestApplication<App>;
@@ -37,6 +37,10 @@ describe('Reservations API (e2e)', () => {
   let testPlaceId: number;
 
   beforeAll(async () => {
+    // Configurar API_KEY para los tests si no está definida
+    if (!process.env.API_KEY) {
+      process.env.API_KEY = 'test-api-key';
+    }
     // Configuramos el módulo de testing con la aplicación completa
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -87,7 +91,9 @@ describe('Reservations API (e2e)', () => {
 
   afterAll(async () => {
     // Limpiamos los datos de prueba
-    await reservationRepository.delete({});
+    await reservationRepository.query('SET FOREIGN_KEY_CHECKS = 0');
+    await reservationRepository.query('DELETE FROM reservations');
+    await reservationRepository.query('SET FOREIGN_KEY_CHECKS = 1');
     await spaceRepository.delete({ id: testSpaceId });
     await placeRepository.delete({ id: testPlaceId });
     await app.close();
@@ -95,7 +101,9 @@ describe('Reservations API (e2e)', () => {
 
   beforeEach(async () => {
     // Limpiamos las reservaciones antes de cada test
-    await reservationRepository.delete({});
+    await reservationRepository.query('SET FOREIGN_KEY_CHECKS = 0');
+    await reservationRepository.query('DELETE FROM reservations');
+    await reservationRepository.query('SET FOREIGN_KEY_CHECKS = 1');
   });
 
   describe('POST /reservations - Crear Reservación', () => {

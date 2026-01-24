@@ -12,11 +12,12 @@
  * - Valida transformaciones de datos, validaciones, y respuestas HTTP
  */
 import { Test, TestingModule } from '@nestjs/testing';
-import { ReservationsController } from './reservations.controller';
-import { ReservationsService } from './reservations.service';
-import { CreateReservationDto } from './dto/create-reservation.dto';
-import { UpdateReservationDto } from './dto/update-reservation.dto';
+import { ReservationsController } from '../../../../src/modules/reservations/reservations.controller';
+import { ReservationsService } from '../../../../src/modules/reservations/reservations.service';
+import { CreateReservationDto } from '../../../../src/modules/reservations/dto/create-reservation.dto';
+import { UpdateReservationDto } from '../../../../src/modules/reservations/dto/update-reservation.dto';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { ApiKeyGuard } from '../../../../src/common/guards/api-key.guard';
 
 describe('ReservationsController (Integration Test)', () => {
   let controller: ReservationsController;
@@ -41,7 +42,10 @@ describe('ReservationsController (Integration Test)', () => {
           useValue: mockReservationsService,
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(ApiKeyGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<ReservationsController>(ReservationsController);
     service = module.get<ReservationsService>(ReservationsService);
@@ -131,7 +135,7 @@ describe('ReservationsController (Integration Test)', () => {
       const result = await controller.findAll(1, 10);
 
       // Assert
-      expect(service.findAll).toHaveBeenCalledWith(1, 10);
+      expect(service.findAll).toHaveBeenCalledWith(1, 10, undefined, undefined);
       expect(result).toEqual(expectedResponse);
     });
 
@@ -149,7 +153,24 @@ describe('ReservationsController (Integration Test)', () => {
       await controller.findAll();
 
       // Assert: Debe usar valores por defecto (page=1, limit=10)
-      expect(service.findAll).toHaveBeenCalledWith(1, 10);
+      expect(service.findAll).toHaveBeenCalledWith(1, 10, undefined, undefined);
+    });
+
+    it('debería pasar parámetros de búsqueda y estado', async () => {
+      // Arrange
+      mockReservationsService.findAll.mockResolvedValue({
+        data: [],
+        total: 0,
+        page: 1,
+        limit: 10,
+        totalPages: 0,
+      });
+
+      // Act
+      await controller.findAll(1, 10, 'test@example.com', 'active');
+
+      // Assert
+      expect(service.findAll).toHaveBeenCalledWith(1, 10, 'test@example.com', 'active');
     });
   });
 

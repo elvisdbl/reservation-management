@@ -13,9 +13,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ReservationsService } from './reservations.service';
-import { Reservation } from '../../entities/reservation.entity';
-import { Space } from '../../entities/space.entity';
+import { ReservationsService } from '../../../../src/modules/reservations/reservations.service';
+import { Reservation } from '../../../../src/entities/reservation.entity';
+import { Space } from '../../../../src/entities/space.entity';
 import {
   NotFoundException,
   BadRequestException,
@@ -34,6 +34,21 @@ describe('ReservationsService (Unit Test)', () => {
     findOne: jest.fn(),
     findAndCount: jest.fn(),
     count: jest.fn(),
+    createQueryBuilder: jest.fn(),
+  };
+
+  // Helper para resetear mocks antes de cada test
+  const resetMocks = () => {
+    Object.values(mockReservationRepository).forEach((mock) => {
+      if (jest.isMockFunction(mock)) {
+        mock.mockReset();
+      }
+    });
+    Object.values(mockSpaceRepository).forEach((mock) => {
+      if (jest.isMockFunction(mock)) {
+        mock.mockReset();
+      }
+    });
   };
 
   const mockSpaceRepository = {
@@ -63,7 +78,7 @@ describe('ReservationsService (Unit Test)', () => {
     spaceRepository = module.get<Repository<Space>>(getRepositoryToken(Space));
 
     // Limpiamos los mocks antes de cada test
-    jest.clearAllMocks();
+    resetMocks();
   });
 
   it('should be defined', () => {
@@ -272,10 +287,19 @@ describe('ReservationsService (Unit Test)', () => {
       ];
       const total = 2;
 
-      mockReservationRepository.findAndCount.mockResolvedValue([
-        mockReservations,
-        total,
-      ]);
+      const mockQueryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([mockReservations, total]),
+      };
+
+      mockReservationRepository.createQueryBuilder = jest
+        .fn()
+        .mockReturnValue(mockQueryBuilder);
 
       // Act
       const result = await service.findAll(1, 10);
@@ -288,30 +312,72 @@ describe('ReservationsService (Unit Test)', () => {
         limit: 10,
         totalPages: 1,
       });
-      expect(mockReservationRepository.findAndCount).toHaveBeenCalledWith({
-        where: { isDeleted: false },
-        relations: ['space', 'space.place'],
-        skip: 0,
-        take: 10,
-        order: { startTime: 'ASC' },
-      });
+      expect(mockReservationRepository.createQueryBuilder).toHaveBeenCalled();
     });
 
     it('debería calcular correctamente la paginación', async () => {
       // Arrange: 25 reservaciones, página 2, límite 10
-      mockReservationRepository.findAndCount.mockResolvedValue([[], 25]);
+      const mockQueryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[], 25]),
+      };
+
+      mockReservationRepository.createQueryBuilder = jest
+        .fn()
+        .mockReturnValue(mockQueryBuilder);
 
       // Act
       const result = await service.findAll(2, 10);
 
       // Assert
       expect(result.totalPages).toBe(3); // Math.ceil(25/10) = 3
-      expect(mockReservationRepository.findAndCount).toHaveBeenCalledWith(
-        expect.objectContaining({
-          skip: 10, // (2-1) * 10
-          take: 10,
-        }),
-      );
+      expect(mockQueryBuilder.skip).toHaveBeenCalledWith(10); // (2-1) * 10
+      expect(mockQueryBuilder.take).toHaveBeenCalledWith(10);
+    });
+
+    it('debería filtrar por búsqueda cuando se proporciona search', async () => {
+      const mockQueryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+      };
+
+      mockReservationRepository.createQueryBuilder = jest
+        .fn()
+        .mockReturnValue(mockQueryBuilder);
+
+      await service.findAll(1, 10, 'test@example.com');
+
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalled();
+    });
+
+    it('debería filtrar por estado cuando se proporciona status', async () => {
+      const mockQueryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+      };
+
+      mockReservationRepository.createQueryBuilder = jest
+        .fn()
+        .mockReturnValue(mockQueryBuilder);
+
+      await service.findAll(1, 10, undefined, 'active');
+
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalled();
     });
   });
 
@@ -385,7 +451,11 @@ describe('ReservationsService (Unit Test)', () => {
       const mockReservation = {
         id: 1,
         isDeleted: false,
+        space: { id: 1, name: 'Test Space' },
+        place: { id: 1, name: 'Test Place' },
       };
+      
+      // findOne es llamado por remove() que internamente llama a findOne()
       mockReservationRepository.findOne.mockResolvedValue(mockReservation);
       mockReservationRepository.save.mockResolvedValue({
         ...mockReservation,
@@ -396,9 +466,21 @@ describe('ReservationsService (Unit Test)', () => {
       await service.remove(1);
 
       // Assert
-      expect(mockReservation.isDeleted).toBe(true);
+      // findOne es llamado dos veces: una por remove() y otra por findOne() interno
+      expect(mockReservationRepository.findOne).toHaveBeenCalled();
       expect(mockReservationRepository.save).toHaveBeenCalledWith(
-        mockReservation,
+        expect.objectContaining({ isDeleted: true }),
+      );
+    });
+
+    it('debería lanzar NotFoundException cuando la reservación no existe', async () => {
+      // Arrange
+      mockReservationRepository.findOne.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.remove(999)).rejects.toThrow(NotFoundException);
+      await expect(service.remove(999)).rejects.toThrow(
+        'Reservation with ID 999 not found',
       );
     });
   });

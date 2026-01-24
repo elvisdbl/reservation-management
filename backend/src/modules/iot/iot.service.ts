@@ -120,47 +120,52 @@ export class IotService {
   }
 
   private async createAggregation(spaceId: number) {
-    const buffer = this.telemetryBuffer.get(spaceId);
-    if (!buffer || buffer.length === 0) return;
+    try {
+      const buffer = this.telemetryBuffer.get(spaceId);
+      if (!buffer || buffer.length === 0) return;
 
-    const now = new Date();
-    const lastMinute = new Date(now.getTime() - 60000);
+      const now = new Date();
+      const lastMinute = new Date(now.getTime() - 60000);
 
-    const recentData = buffer.filter(
-      (item) => item.timestamp >= lastMinute,
-    );
+      const recentData = buffer.filter(
+        (item) => item.timestamp >= lastMinute,
+      );
 
-    if (recentData.length === 0) return;
+      if (recentData.length === 0) return;
 
-    const aggregation = this.telemetryAggregationRepository.create({
-      spaceId,
-      aggregatedAt: now,
-      avgTempC:
-        recentData.reduce((sum, item) => sum + (item.temp_c || 0), 0) /
-        recentData.length,
-      avgHumidityPct:
-        recentData.reduce((sum, item) => sum + (item.humidity_pct || 0), 0) /
-        recentData.length,
-      avgCo2Ppm:
-        recentData.reduce((sum, item) => sum + (item.co2_ppm || 0), 0) /
-        recentData.length,
-      maxCo2Ppm: Math.round(Math.max(...recentData.map((item) => item.co2_ppm || 0))),
-      avgOccupancy:
-        recentData.reduce((sum, item) => sum + (item.occupancy || 0), 0) /
-        recentData.length,
-      maxOccupancy: Math.max(...recentData.map((item) => item.occupancy || 0)),
-      avgPowerW:
-        recentData.reduce((sum, item) => sum + (item.power_w || 0), 0) /
-        recentData.length,
-      sampleCount: recentData.length,
-    });
+      const aggregation = this.telemetryAggregationRepository.create({
+        spaceId,
+        aggregatedAt: now,
+        avgTempC:
+          recentData.reduce((sum, item) => sum + (item.temp_c || 0), 0) /
+          recentData.length,
+        avgHumidityPct:
+          recentData.reduce((sum, item) => sum + (item.humidity_pct || 0), 0) /
+          recentData.length,
+        avgCo2Ppm:
+          recentData.reduce((sum, item) => sum + (item.co2_ppm || 0), 0) /
+          recentData.length,
+        maxCo2Ppm: Math.round(Math.max(...recentData.map((item) => item.co2_ppm || 0))),
+        avgOccupancy:
+          recentData.reduce((sum, item) => sum + (item.occupancy || 0), 0) /
+          recentData.length,
+        maxOccupancy: Math.max(...recentData.map((item) => item.occupancy || 0)),
+        avgPowerW:
+          recentData.reduce((sum, item) => sum + (item.power_w || 0), 0) /
+          recentData.length,
+        sampleCount: recentData.length,
+      });
 
-    await this.telemetryAggregationRepository.save(aggregation);
+      await this.telemetryAggregationRepository.save(aggregation);
 
-    this.telemetryBuffer.set(
-      spaceId,
-      buffer.filter((item) => item.timestamp >= lastMinute),
-    );
+      this.telemetryBuffer.set(
+        spaceId,
+        buffer.filter((item) => item.timestamp >= lastMinute),
+      );
+    } catch (error) {
+      this.logger.error(`Error creating aggregation for space ${spaceId}:`, error.message);
+      // No lanzar el error para evitar bloquear el procesamiento de mensajes MQTT
+    }
   }
 
   private async checkAlerts(spaceId: number, payload: any, space: Space) {
@@ -417,6 +422,14 @@ export class IotService {
   }
 
   async getDigitalTwin(spaceId: number) {
+    const space = await this.spacesRepository.findOne({
+      where: { id: spaceId, isDeleted: false },
+    });
+
+    if (!space) {
+      throw new NotFoundException(`Space with ID ${spaceId} not found`);
+    }
+
     const [desired, reported] = await Promise.all([
       this.deviceDesiredRepository.findOne({ where: { spaceId } }),
       this.deviceReportedRepository.findOne({ where: { spaceId } }),
@@ -443,7 +456,7 @@ export class IotService {
     });
 
     if (!space) {
-      throw new Error(`Space ${spaceId} not found`);
+      throw new NotFoundException(`Space with ID ${spaceId} not found`);
     }
 
     return space;

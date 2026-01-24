@@ -6,7 +6,7 @@ import { IotService } from '../iot.service';
 @Injectable()
 export class MqttService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MqttService.name);
-  private client: MqttClient;
+  private client: MqttClient | null = null;
   private readonly mqttUrl: string;
   private readonly mqttOptions: any;
 
@@ -26,34 +26,65 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
-    this.client = connect(this.mqttUrl, this.mqttOptions);
+    try {
+      this.client = connect(this.mqttUrl, this.mqttOptions);
 
-    this.client.on('connect', () => {
-      this.logger.log('Connected to MQTT broker');
-      this.subscribeToTopics();
-    });
+      this.client.on('connect', () => {
+        this.logger.log('Connected to MQTT broker');
+        this.subscribeToTopics();
+      });
 
-    this.client.on('error', (error) => {
-      this.logger.error('MQTT connection error:', error);
-    });
+      this.client.on('error', (error) => {
+        this.logger.error('MQTT connection error:', error);
+      });
 
-    this.client.on('message', async (topic, message) => {
-      await this.handleMessage(topic, message);
-    });
+      this.client.on('message', async (topic, message) => {
+        await this.handleMessage(topic, message);
+      });
 
-    this.client.on('reconnect', () => {
-      this.logger.warn('Reconnecting to MQTT broker...');
-    });
+      this.client.on('reconnect', () => {
+        this.logger.warn('Reconnecting to MQTT broker...');
+      });
+
+      this.client.on('close', () => {
+        this.logger.log('MQTT connection closed');
+      });
+    } catch (error) {
+      this.logger.warn('Failed to initialize MQTT client:', error.message);
+    }
   }
 
   async onModuleDestroy() {
-    if (this.client) {
-      this.client.end();
-      this.logger.log('Disconnected from MQTT broker');
+    const client = this.client;
+    if (client) {
+      return new Promise<void>((resolve) => {
+        try {
+          if (client.connected) {
+            client.end(false, () => {
+              this.logger.log('Disconnected from MQTT broker');
+              this.client = null;
+              resolve();
+            });
+          } else {
+            client.removeAllListeners();
+            this.client = null;
+            resolve();
+          }
+        } catch (error) {
+          this.logger.warn('Error closing MQTT connection:', error.message);
+          this.client = null;
+          resolve();
+        }
+      });
     }
   }
 
   private subscribeToTopics() {
+    if (!this.client) {
+      this.logger.warn('MQTT client not initialized, cannot subscribe to topics');
+      return;
+    }
+
     // Subscribe to all telemetry topics
     this.client.subscribe('sites/+/offices/+/telemetry', (err) => {
       if (err) {
@@ -131,6 +162,10 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   }
 
   publishDesired(spaceId: number, placeId: number, payload: any): void {
+    if (!this.client || !this.client.connected) {
+      this.logger.warn('MQTT client not connected, skipping publish');
+      return;
+    }
     const topic = `sites/${placeId}/offices/${spaceId}/desired`;
     const message = JSON.stringify(payload);
     this.client.publish(topic, message, { retain: true }, (err) => {

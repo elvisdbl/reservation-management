@@ -31,6 +31,18 @@ import { Alert } from '../entities/alert.entity';
         ],
         synchronize: configService.get('NODE_ENV') !== 'production',
         logging: configService.get('NODE_ENV') === 'development',
+        // Configuración del pool de conexiones
+        extra: {
+          connectionLimit: 10, // Máximo de conexiones en el pool
+          acquireTimeout: 60000, // 60 segundos para obtener una conexión
+          timeout: 30000, // 30 segundos timeout para queries
+          reconnect: true, // Reconectar automáticamente
+        },
+        // Configuración de reconexión
+        retryAttempts: 3, // Intentar reconectar 3 veces
+        retryDelay: 3000, // Esperar 3 segundos entre intentos
+        autoLoadEntities: true,
+        keepConnectionAlive: true, // Mantener conexión viva
       }),
       inject: [ConfigService],
     }),

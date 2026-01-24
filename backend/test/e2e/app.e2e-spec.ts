@@ -1,8 +1,16 @@
+// Configurar API_KEY SOLO para tests - usar variable separada para no afectar el servidor
+// Guardamos el valor original si existe
+const originalApiKey = process.env.API_KEY;
+if (!process.env.API_KEY) {
+  process.env.API_KEY = 'test-api-key';
+}
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { AppModule } from '../../src/app.module';
+import { MqttService } from '../../src/modules/iot/mqtt/mqtt.service';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -10,10 +18,23 @@ describe('AppController (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(MqttService)
+      .useValue({
+        publishDesired: jest.fn(),
+        onModuleInit: jest.fn(),
+        onModuleDestroy: jest.fn(),
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();
+  });
+
+  afterEach(async () => {
+    if (app) {
+      await app.close();
+    }
   });
 
   it('/ (GET)', () => {

@@ -18,6 +18,8 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      // Cache la configuración para evitar que los tests la modifiquen
+      cache: true,
     }),
     DatabaseModule,
     HealthModule,
