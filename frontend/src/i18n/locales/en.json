@@ -23,7 +23,9 @@
     "of": "of",
     "notFound": "Not found",
     "failedToLoad": "Failed to load",
-    "goBack": "Go Back"
+    "goBack": "Go Back",
+    "connectionError": "Connection Error",
+    "checkConnection": "Please check your internet connection and try again."
   },
   "navbar": {
     "spaces": "Spaces",

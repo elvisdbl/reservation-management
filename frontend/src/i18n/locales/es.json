@@ -23,7 +23,9 @@
     "of": "de",
     "notFound": "No encontrado",
     "failedToLoad": "Error al cargar",
-    "goBack": "Volver"
+    "goBack": "Volver",
+    "connectionError": "Error de Conexión",
+    "checkConnection": "Por favor, verifica tu conexión a internet e intenta nuevamente."
   },
   "navbar": {
     "spaces": "Espacios",
