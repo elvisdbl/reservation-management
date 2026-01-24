@@ -11,34 +11,81 @@ interface BookingFormProps {
 const BookingForm = ({ spaceId }: BookingFormProps) => {
   const { t } = useTranslation();
   const createMutation = useCreateReservation();
-  const today = new Date().toISOString().split('T')[0];
+  
+  // Helper function to get local date string (YYYY-MM-DD) without timezone issues
+  const getLocalDateString = (date: Date | string): string => {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const today = getLocalDateString(new Date());
 
   const validationSchema = Yup.object({
     clientEmail: Yup.string()
       .email(t('spaceDetails.invalidEmail'))
       .required(t('spaceDetails.emailRequired')),
-    reservationDate: Yup.date()
-      .min(new Date(), t('spaceDetails.dateCannotBePast'))
+    reservationDate: Yup.string()
+      .test('not-past', t('spaceDetails.dateCannotBePast'), function (value) {
+        if (!value) return true;
+        
+        // Parse date components to avoid timezone issues
+        const dateParts = value.split('-');
+        if (dateParts.length !== 3) return true;
+        
+        const [year, month, day] = dateParts.map(Number);
+        if (isNaN(year) || isNaN(month) || isNaN(day)) return true;
+        
+        // Create dates in local timezone by using Date constructor with separate components
+        const selectedDate = new Date(year, month - 1, day);
+        selectedDate.setHours(0, 0, 0, 0);
+        
+        const todayDate = new Date();
+        todayDate.setHours(0, 0, 0, 0);
+        
+        return selectedDate >= todayDate;
+      })
       .required(t('spaceDetails.dateRequired')),
     startTime: Yup.string().required(t('spaceDetails.startTimeRequired')),
     endTime: Yup.string()
       .required(t('spaceDetails.endTimeRequired'))
       .test('is-after-start', t('spaceDetails.endTimeAfterStart'), function (value) {
-      const { startTime, reservationDate } = this.parent;
-      if (!startTime || !value || !reservationDate) return true;
-      
-      const startParts = startTime.split(':');
-      const endParts = value.split(':');
-      
-      if (startParts.length !== 2 || endParts.length !== 2) return true;
-      
-      const startDateTime = new Date(`${reservationDate}T${startTime}:00`);
-      const endDateTime = new Date(`${reservationDate}T${value}:00`);
-      
-      if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) return true;
-      
-      return endDateTime > startDateTime;
-    }),
+        const { startTime, reservationDate } = this.parent;
+        if (!startTime || !value || !reservationDate) return true;
+        
+        // Validate format
+        const dateParts = reservationDate.split('-');
+        const startParts = startTime.split(':');
+        const endParts = value.split(':');
+        
+        if (dateParts.length !== 3 || startParts.length !== 2 || endParts.length !== 2) {
+          return true; // Skip validation if format is invalid (let other validators handle it)
+        }
+        
+        // Create dates in local timezone by using Date constructor with separate components
+        const [year, month, day] = dateParts.map(Number);
+        const [startHour, startMinute] = startParts.map(Number);
+        const [endHour, endMinute] = endParts.map(Number);
+        
+        // Validate that numbers are valid
+        if (isNaN(year) || isNaN(month) || isNaN(day) || 
+            isNaN(startHour) || isNaN(startMinute) || 
+            isNaN(endHour) || isNaN(endMinute)) {
+          return true;
+        }
+        
+        const startDateTime = new Date(year, month - 1, day, startHour, startMinute);
+        const endDateTime = new Date(year, month - 1, day, endHour, endMinute);
+        
+        // Validate dates are valid
+        if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) {
+          return true;
+        }
+        
+        return endDateTime > startDateTime;
+      }),
   });
 
   return (
@@ -61,27 +108,83 @@ const BookingForm = ({ spaceId }: BookingFormProps) => {
             startTime: '09:00',
             endTime: '10:00',
           }}
+          validateOnMount={false}
+          validateOnBlur={true}
+          validateOnChange={false}
           validationSchema={validationSchema}
-          onSubmit={(values, { setSubmitting }) => {
-            const startDateTime = new Date(
-              `${values.reservationDate}T${values.startTime}`,
-            );
-            const endDateTime = new Date(
-              `${values.reservationDate}T${values.endTime}`,
-            );
+          onSubmit={(values, { setSubmitting, setFieldError }) => {
+            try {
+              // Validate and parse date components
+              const dateParts = values.reservationDate.split('-');
+              const startParts = values.startTime.split(':');
+              const endParts = values.endTime.split(':');
+              
+              if (dateParts.length !== 3 || startParts.length !== 2 || endParts.length !== 2) {
+                setFieldError('reservationDate', 'Formato de fecha inválido');
+                setSubmitting(false);
+                return;
+              }
+              
+              // Create dates in local timezone to avoid timezone issues
+              const [year, month, day] = dateParts.map(Number);
+              const [startHour, startMinute] = startParts.map(Number);
+              const [endHour, endMinute] = endParts.map(Number);
+              
+              // Validate numbers
+              if (isNaN(year) || isNaN(month) || isNaN(day) || 
+                  isNaN(startHour) || isNaN(startMinute) || 
+                  isNaN(endHour) || isNaN(endMinute)) {
+                setFieldError('reservationDate', 'Valores de fecha u hora inválidos');
+                setSubmitting(false);
+                return;
+              }
+              
+              const startDateTime = new Date(year, month - 1, day, startHour, startMinute);
+              const endDateTime = new Date(year, month - 1, day, endHour, endMinute);
+              
+              // Validate dates
+              if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) {
+                setFieldError('reservationDate', 'Fecha u hora inválida');
+                setSubmitting(false);
+                return;
+              }
+              
+              // Validate date is not in the past (compare only dates, not times)
+              const selectedDateOnly = new Date(year, month - 1, day);
+              selectedDateOnly.setHours(0, 0, 0, 0);
+              const todayOnly = new Date();
+              todayOnly.setHours(0, 0, 0, 0);
+              
+              if (selectedDateOnly < todayOnly) {
+                setFieldError('reservationDate', t('spaceDetails.dateCannotBePast'));
+                setSubmitting(false);
+                return;
+              }
+              
+              // Validate end time is after start time
+              if (endDateTime <= startDateTime) {
+                setFieldError('endTime', t('spaceDetails.endTimeAfterStart'));
+                setSubmitting(false);
+                return;
+              }
 
-            createMutation.mutate({
-              spaceId,
-              clientEmail: values.clientEmail,
-              reservationDate: values.reservationDate,
-              startTime: startDateTime.toISOString(),
-              endTime: endDateTime.toISOString(),
-            });
-            setSubmitting(false);
+              createMutation.mutate({
+                spaceId,
+                clientEmail: values.clientEmail,
+                reservationDate: values.reservationDate,
+                startTime: startDateTime.toISOString(),
+                endTime: endDateTime.toISOString(),
+              });
+              setSubmitting(false);
+            } catch (error) {
+              console.error('Error al procesar la reserva:', error);
+              setFieldError('reservationDate', 'Error al procesar los datos');
+              setSubmitting(false);
+            }
           }}
         >
           {({ isSubmitting, values, errors, touched }) => (
-            <Form className="space-y-4 sm:space-y-5">
+            <Form className="space-y-4 sm:space-y-5" noValidate>
               <div className="form-control w-full">
                 <label className="label pb-1 sm:pb-2">
                   <span className="label-text font-semibold text-xs sm:text-sm text-gray-700 flex items-center gap-2">
@@ -121,7 +224,10 @@ const BookingForm = ({ spaceId }: BookingFormProps) => {
                       ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
                       : ''
                   }`}
-                  min={today}
+                  onInvalid={(e: React.InvalidEvent<HTMLInputElement>) => {
+                    e.preventDefault(); // Prevent browser's default validation message
+                    e.stopPropagation(); // Stop event propagation
+                  }}
                 />
                 <ErrorMessage
                   name="reservationDate"
@@ -178,28 +284,49 @@ const BookingForm = ({ spaceId }: BookingFormProps) => {
                 </div>
               </div>
 
-              {values.startTime && values.endTime && values.reservationDate && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 sm:p-3">
-                  <div className="flex items-center gap-2 text-xs sm:text-sm">
-                    <CheckCircle size={14} className="text-blue-600 flex-shrink-0" />
-                    <span className="text-gray-700">
-                      {t('spaceDetails.duration')}:{' '}
-                      <span className="font-semibold text-blue-600">
-                        {Math.round(
-                          (new Date(
-                            `${values.reservationDate}T${values.endTime}`,
-                          ).getTime() -
-                            new Date(
-                              `${values.reservationDate}T${values.startTime}`,
-                            ).getTime()) /
-                            (1000 * 60 * 60),
-                        )}{' '}
-                        {t('spaceDetails.hoursUnit')}
-                      </span>
-                    </span>
-                  </div>
-                </div>
-              )}
+              {values.startTime && values.endTime && values.reservationDate && (() => {
+                try {
+                  const dateParts = values.reservationDate.split('-');
+                  const startParts = values.startTime.split(':');
+                  const endParts = values.endTime.split(':');
+                  
+                  if (dateParts.length === 3 && startParts.length === 2 && endParts.length === 2) {
+                    const [year, month, day] = dateParts.map(Number);
+                    const [startHour, startMinute] = startParts.map(Number);
+                    const [endHour, endMinute] = endParts.map(Number);
+                    
+                    if (!isNaN(year) && !isNaN(month) && !isNaN(day) && 
+                        !isNaN(startHour) && !isNaN(startMinute) && 
+                        !isNaN(endHour) && !isNaN(endMinute)) {
+                      const startDateTime = new Date(year, month - 1, day, startHour, startMinute);
+                      const endDateTime = new Date(year, month - 1, day, endHour, endMinute);
+                      
+                      if (!isNaN(startDateTime.getTime()) && !isNaN(endDateTime.getTime())) {
+                        const durationHours = Math.round(
+                          (endDateTime.getTime() - startDateTime.getTime()) / (1000 * 60 * 60)
+                        );
+                        
+                        return (
+                          <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 sm:p-3">
+                            <div className="flex items-center gap-2 text-xs sm:text-sm">
+                              <CheckCircle size={14} className="text-blue-600 flex-shrink-0" />
+                              <span className="text-gray-700">
+                                {t('spaceDetails.duration')}:{' '}
+                                <span className="font-semibold text-blue-600">
+                                  {durationHours} {t('spaceDetails.hoursUnit')}
+                                </span>
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      }
+                    }
+                  }
+                  return null;
+                } catch {
+                  return null;
+                }
+              })()}
 
               <div className="form-control mt-4 sm:mt-6">
                 <button
